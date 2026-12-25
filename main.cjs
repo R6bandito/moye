@@ -244,7 +244,8 @@ app.whenReady().then(()=>{
  app.setAppUserModelId('cn.moye.markdown')
 
  Menu.setApplicationMenu(null)
- win=new BrowserWindow({backgroundColor:'#ffffff',icon:path.join(__dirname,'moye.ico'),width:1320,height:900,minWidth:760,minHeight:540,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+ win=new BrowserWindow({backgroundColor:'#ffffff',icon:path.join(__dirname,'moye.ico'),width:1320,height:900,minWidth:760,minHeight:540,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false}})
+ win.webContents.session.setSpellCheckerEnabled(false)
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  win.webContents.on('will-navigate',e=>e.preventDefault())
  ipcMain.on('files',(event,op,...args)=>{

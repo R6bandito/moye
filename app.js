@@ -201,7 +201,7 @@ function switchDoc(id){
  editor=new Editor({
   element:$('page'),extensions:[StarterKit.configure({blockquote:false,codeBlock:false,link:{openOnClick:false}}),TaskList,TaskItem.configure({nested:true}),CodeBlockLowlight.configure({lowlight}),...extensions((...args)=>formula(...args,editor)),Numbers,TargetTag,TechRef,ArticleVideo,Markdown],
   content:d.source?'<p></p>':body,contentType:d.source?'html':d.kind||'html',editable:!$('read').classList.contains('on'),
-  editorProps:{handleKeyDown(view,event){return codeIndent(view,event,prefs.indent)},handleDrop(view,event){
+  editorProps:{attributes:{spellcheck:"false"},handleKeyDown(view,event){return codeIndent(view,event,prefs.indent)},handleDrop(view,event){
    const file=event.dataTransfer.files[0]
    if(!file?.type.startsWith("image/"))return false
    const pos=view.posAtCoords({left:event.clientX,top:event.clientY})

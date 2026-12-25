@@ -1,6 +1,6 @@
 # 墨页 · Markdown 编辑器
 
-面向技术写作的 Windows 桌面 Markdown 编辑器，使用 Electron、Tiptap、KaTeX、Mermaid 和 Highlight.js。当前版本 **0.2.4**。
+面向技术写作的 Windows 桌面 Markdown 编辑器，使用 Electron、Tiptap、KaTeX、Mermaid 和 Highlight.js。当前版本 **0.2.5**。技术编辑器默认关闭浏览器拼写检查，避免术语和标识符显示红色波浪线。
 
 ## 使用说明
 
