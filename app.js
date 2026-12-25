@@ -99,21 +99,7 @@ let baseline,opening
 function saveStatus(d){
  return d.awaiting?'恢复稿已暂存 · Ctrl S 写回原文件':d.file?'已保存至原文件':desktop?'新文档已暂存 · Ctrl S 选择文件':'浏览器副本已暂存 · Ctrl S 下载文件'
 }
-function confirmOriginal(d,afterSave){
- if(document.getElementById('confirmOriginal'))return
- const dialog=document.createElement('dialog')
- dialog.id='confirmOriginal'
- dialog.innerHTML='<strong>确认写回原文件</strong><p>排版编辑可能改变原文中的特殊标记或段落格式。恢复稿已保留；可切换到源码模式精确修改，或使用另存为。是否仍写回原文件？</p><div class="row"><button class="cancel">保留恢复稿</button><button class="confirm">写回原文件</button></div>'
- dialog.querySelector('.cancel').onclick=()=>dialog.close()
- dialog.querySelector('.confirm').onclick=()=>{
-  dialog.close()
-  if(d===docs[current]&&save(true,undefined,true))afterSave?.()
- }
- document.body.append(dialog)
- dialog.onclose=()=>dialog.remove()
- dialog.showModal()
-}
-function save(explicit=false,afterDeferredSave,approved=false){
+function save(explicit=false){
  clearTimeout(timer)
  clearTimeout(deadline)
  deadline=null
@@ -132,16 +118,14 @@ function save(explicit=false,afterDeferredSave,approved=false){
   d.content=raw
   d.kind='markdown'
   if(!d.file)stash()
-  const review=d.file&&(d.protected||d.unmapped)&&source.hidden&&!approved
-  if(d.file&&(review||!explicit&&!prefs.auto)){
-   // Autosave must not open a blocking prompt or overwrite syntax the visual
-   // editor cannot safely preserve. Keep the recovery linked to its source.
+  // Auto-write is controlled only by the user's preference. Explicit Ctrl+S
+  // always writes the bound original through the same conflict-checked path.
+  if(d.file&&!explicit&&!prefs.auto){
    disk('draft',d.file,raw)
    d.awaiting=true
    dirty=false
-   $('save').textContent=review?'特殊格式 · 恢复稿已保留，Ctrl S 确认写回':saveStatus(d)
+   $('save').textContent=saveStatus(d)
    markTabs()
-   if(explicit&&review){confirmOriginal(d,afterDeferredSave);return false}
    return true
   }else if(d.file){
    disk('save',d.file,raw)
@@ -151,7 +135,6 @@ function save(explicit=false,afterDeferredSave,approved=false){
    if(source.hidden){
     opening=splitHeader(raw).body
     baseline=editor.getMarkdown()
-    d.protected=protectedMarkdown(opening)
    }
   }
   dirty=false
@@ -163,7 +146,6 @@ function save(explicit=false,afterDeferredSave,approved=false){
   return false
  }
 }
-const protectedMarkdown=body=>/^(?:---\r?\n[\s\S]*?\r?\n---|\[\^.*?\]:|:::|<\w+|\[TOC\])/im.test(body)
 
 function stats(){
  $('words').textContent=(source.hidden?editor.getText():source.value).replace(/\s/g,'').length.toLocaleString()+' 字'
@@ -208,7 +190,6 @@ function switchDoc(id){
  opening=d.kind==='markdown'?body:null
  baseline=null
  if(!d.source&&d.kind==='markdown'){
-  d.protected=protectedMarkdown(body)
   d.unmapped=false
  }
  document.querySelector("base").href=d.base||location.href
@@ -401,7 +382,7 @@ function requestClose(id){
   dlg.close()
   if(id!==current)switchDoc(id)
   if(current!==id)return
-  if(d.file){if(save(true,()=>closeTab(id)))closeTab(id)}
+  if(d.file){if(save(true))closeTab(id)}
   else if(saveAs())closeTab(id)
  }
  document.body.append(dlg)

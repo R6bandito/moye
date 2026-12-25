@@ -22,7 +22,7 @@
   "devDependencies": {
     "resedit": "^3.1.1"
   },
-  "version": "0.2.3",
+  "version": "0.2.4",
   "scripts": {
     "package:win": "node packaging/windows.cjs",
     "build:preview": "node desktop.cjs && node offline.cjs",

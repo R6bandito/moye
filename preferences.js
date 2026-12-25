@@ -109,7 +109,7 @@ export function setupPreferences(prefs,{paintTheme,snow,updateTimers,desktop}){
   }
   const notice=el('prefNotice')
   if(notice)notice.textContent=!desktop?'离线版只保存浏览器本地草稿。关闭自动保存后仍会暂存恢复稿，按 Ctrl S 下载 Markdown 文件。':
-   prefs.auto?'已打开的文件会直接写回原路径；有特殊格式风险或外部更改时保留恢复稿并提示。未命名文档按 Ctrl S 选择路径。':
+   prefs.auto?'已打开的文件会直接写回原路径，无需格式确认。发现外部更改时保留恢复稿并提示。未命名文档按 Ctrl S 选择路径。':
    '修改会单独暂存为恢复稿。切换文档或退出时会保留草稿，按 Ctrl S 才写回原文件。'
  }
  function section(title,rows){

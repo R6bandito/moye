@@ -1,11 +1,11 @@
 # 墨页 · Markdown 编辑器
 
-面向技术写作的 Windows 桌面 Markdown 编辑器，使用 Electron、Tiptap、KaTeX、Mermaid 和 Highlight.js。当前版本 **0.2.3**。
+面向技术写作的 Windows 桌面 Markdown 编辑器，使用 Electron、Tiptap、KaTeX、Mermaid 和 Highlight.js。当前版本 **0.2.4**。
 
 ## 使用说明
 
 - 打开已有 Markdown 文件后绑定原始文件路径；自动保存开启时写回原文件，Ctrl+S 手动写回。新建文档首次 Ctrl+S 选择位置，Ctrl+Shift+S 另存为。
-- 外部修改冲突不覆盖原文件，编辑恢复稿仍可另存。涉及特殊 Markdown 格式时，先保留恢复稿，Ctrl+S 明确确认；源码模式可直接编辑原文。
+- 外部修改冲突不覆盖原文件，编辑恢复稿仍可另存。Ctrl+S 直接写回，不弹出格式确认。排版编辑尽量保留原格式，原文可从历史版本恢复；源码模式可精确编辑特殊标记。
 - Windows 安装器默认 `D:\Moye`，可选择其他位置。开始菜单「卸载墨页」或安装目录中的 `Uninstall.exe` 可卸载，仅删除安装时的已知程序文件和所属注册项/快捷方式，保留用户文档、图片、历史版本、恢复稿和设置。若将 C 盘旧版改装到 D 盘，新安装不会自动删除旧版。
 - 离线 HTML 是浏览器预览/导出版本；浏览器导入文件时不承诺写回任意本地文件路径。
 
@@ -22,7 +22,7 @@ npm run test:focus
 
 - `build:preview`：生成 `build/desktop/resources/app/index.html` 和单文件 `build/offline.html`。
 - `test:save`：原文件回写、恢复、冲突与替换回归；只用自建测试文件。
-- `test:focus`：无头 Microsoft Edge 渲染回归，验证原路径保存、弹窗/提示后光标、源码模式和特殊格式恢复。需安装 Edge；测试页和配置独立。
+- `test:focus`：无头 Microsoft Edge 渲染回归，验证原路径保存、弹窗/提示后光标、源码模式和特殊格式直接保存。需安装 Edge；测试页和配置独立。
 - 其他 `*-check.cjs` 是历次专项检查，生成的截图、导出和测试夹位于 `build/`。先运行 `build:preview`；需要真实 Electron 的 `trial.cjs`、`mode-check.cjs` 可先运行 `build:portable`。
 
 ### 实际 Electron 测试和安装器
