@@ -7,6 +7,34 @@ const known=new Map()
 
 const filter=[{name:'Markdown',extensions:['md','markdown','txt']}]
 let win
+const watchers=new Map()
+let watchTimer
+function signalChanges(){
+ clearTimeout(watchTimer)
+ watchTimer=setTimeout(()=>{if(win&&!win.isDestroyed())win.webContents.send('file-changes')},180)
+}
+function watchFiles(files){
+ const dirs=new Set(files.filter(file=>known.has(file)).map(file=>path.dirname(file)))
+ for(const [dir,w] of watchers)if(!dirs.has(dir)){w.close();watchers.delete(dir)}
+ for(const dir of dirs)if(!watchers.has(dir)){
+  try{
+   const w=fs.watch(dir,(_event,name)=>{
+    if(!name||[...known.keys()].some(file=>path.dirname(file)===dir&&path.basename(file).toLowerCase()===String(name).toLowerCase()))signalChanges()
+   })
+   w.on('error',()=>{w.close();watchers.delete(dir);signalChanges()})
+   watchers.set(dir,w)
+  }catch{}
+ }
+}
+function checkFile(file,accept){
+ if(!known.has(file))return {state:'missing'}
+ let raw
+ try{raw=fs.readFileSync(file,'utf8')}catch(e){return {state:e.code==='ENOENT'?'missing':'unavailable'}}
+ if(raw.includes('\uFFFD'))return {state:'unavailable'}
+ if(raw===known.get(file))return {state:'same'}
+ if(accept)known.set(file,raw)
+ return {state:'changed',content:accept?raw:undefined}
+}
 function describe(file,refreshing=false){
  file=fs.realpathSync.native(path.resolve(file))
  const raw=fs.readFileSync(file,'utf8')
@@ -67,6 +95,7 @@ function clearDraft(file){
  try{fs.unlinkSync(recoveryPath(file))}catch(e){if(e.code!=='ENOENT')throw e}
 }
 const actions={
+ watchFiles,checkFile,
  draft:keepDraft,
  discardDraft(file){
   if(!known.has(file))throw Error('请先打开文档')
@@ -246,6 +275,7 @@ app.whenReady().then(()=>{
  Menu.setApplicationMenu(null)
  win=new BrowserWindow({backgroundColor:'#ffffff',icon:path.join(__dirname,'moye.ico'),width:1320,height:900,minWidth:760,minHeight:540,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false}})
  win.webContents.session.setSpellCheckerEnabled(false)
+ win.on('closed',()=>{clearTimeout(watchTimer);for(const w of watchers.values())w.close();watchers.clear()})
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  win.webContents.on('will-navigate',e=>e.preventDefault())
  ipcMain.on('files',(event,op,...args)=>{

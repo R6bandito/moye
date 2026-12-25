@@ -96,7 +96,47 @@ import {installFocusRecovery,notify} from './focus-restore.js'
 import { ArticleVideo } from './video.js'
 const front=metadata(change)
 let baseline,opening
+const externalEnabled=typeof window.receiveFileChanges==='function'
+function externalStatus(d){
+ return d.external==='missing'?'原文件已移动或删除；Ctrl Shift S 另存':d.external==='unavailable'?'暂时无法读取原文件；Ctrl Shift S 另存':'磁盘文件已改变，本地修改已保留；Ctrl Shift S 另存，或关闭标签并放弃修改后重新打开'
+}
+function scanFile(id,rebuild=false){
+ const d=docs[id]
+ if(!externalEnabled||!d?.file||d.removed)return
+ const local=d.awaiting||d.unsaved||(id===current&&dirty)
+ let result
+ try{result=disk('checkFile',d.file,!local)}catch{return}
+ if(result.state==='same'){
+  if(d.external){delete d.external;if(id===current)$('save').textContent=saveStatus(d)}
+  return
+ }
+ if(result.state!=='changed'||local){
+  d.external=result.state
+  if(id===current){
+   if(dirty){try{const raw=markdown();disk('draft',d.file,raw);d.content=raw;d.awaiting=true;dirty=false}catch{}}
+   $('save').textContent=externalStatus(d)
+  }
+  markTabs()
+  return
+ }
+ delete d.external
+ d.content=result.content
+ d.kind='markdown'
+ if(id===current&&rebuild&&editor){
+  const focus=editor.view.dom.contains(document.activeElement)||document.activeElement===source
+  const selection=d.source?[source.selectionStart,source.selectionEnd]:[editor.state.selection.from,editor.state.selection.to]
+  const top=scroll.scrollTop, sourceTop=source.scrollTop
+  switchDoc(id,{refresh:true,focus,selection,top,sourceTop})
+  $('save').textContent='原文件已从磁盘刷新'
+ }
+}
+function watchWorkspace(){
+ if(externalEnabled)try{disk('watchFiles',docs.filter(d=>!d.removed&&d.file).map(d=>d.file))}catch{}
+}
+function scanWorkspace(){for(let id=0;id<docs.length;id++)scanFile(id,true)}
+
 function saveStatus(d){
+ if(d.external)return externalStatus(d)
  return d.awaiting?'恢复稿已暂存 · Ctrl S 写回原文件':d.file?'已保存至原文件':desktop?'新文档已暂存 · Ctrl S 选择文件':'浏览器副本已暂存 · Ctrl S 下载文件'
 }
 function save(explicit=false){
@@ -105,6 +145,10 @@ function save(explicit=false){
  deadline=null
  const d=docs[current]
  if(!d)return true
+ if(d.external&&d.file){
+  if(dirty){try{const raw=markdown();disk('draft',d.file,raw);d.content=raw;d.awaiting=true;dirty=false}catch(e){$('save').textContent=e.message;return false}}
+  $('save').textContent=externalStatus(d);markTabs();return !explicit
+ }
  if(!dirty&&!(explicit&&d.awaiting)){
   $('save').textContent=d.awaiting?saveStatus(d):d.file?'正在编辑原文件':'本地草稿 · 尚无文件路径'
   return true
@@ -142,6 +186,7 @@ function save(explicit=false){
   markTabs()
   return true
  }catch(e){
+  if(externalEnabled&&d.file){scanFile(current);if(d.external)return !dirty&&!explicit}
   $('save').textContent=e.message+' · Ctrl Shift S 另存'
   return false
  }
@@ -177,13 +222,14 @@ function codeIndent(view,event,count){
  }
  return true
 }
-function switchDoc(id){
+function switchDoc(id,refresh=null){
  if(editor){
   clearTimeout(timer)
-  if(!save())return
+  if(!refresh&&!save())return
   docs[current].top=scroll.scrollTop
   editor.destroy()
  }
+ if(!refresh)scanFile(id)
  current=id
  const d=docs[id]
  const body=front.show(d,!d.source&&d.kind==='markdown')
@@ -228,7 +274,11 @@ function switchDoc(id){
  scroll.scrollTop=docs[id].top||0
  outline.rebuild()
  if(innerWidth<=800)document.body.classList.add('closed')
- restoreEditorFocus(true)
+ if(refresh){
+  if(d.source){source.setSelectionRange(...refresh.selection);source.scrollTop=refresh.sourceTop;if(refresh.focus)source.focus({preventScroll:true})}
+  else {const max=editor.state.doc.content.size;editor.commands.setTextSelection({from:Math.min(refresh.selection[0],max),to:Math.min(refresh.selection[1],max)});if(refresh.focus&&editor.isEditable)editor.view.focus()}
+  scroll.scrollTop=refresh.top
+ }else restoreEditorFocus(true)
 }
 function removeFromWorkspace(ids){
  if(ids.includes(current)&&!save())return
@@ -295,6 +345,7 @@ function markTabs(){
  })
 }
 function draw(){
+ watchWorkspace()
  const selected=docs[current]
  document.title=selected?selected.name+' · 墨页':'墨页 · 技术写作'
  $('save').title=selected?.file||'未绑定原文件；保存时选择文件路径'
@@ -366,7 +417,7 @@ function requestClose(id){
  dlg.querySelector('.keep').onclick=()=>{dlg.close();closeTab(id)}
  dlg.querySelector('.drop').onclick=()=>{
   if(d.file){
-   Object.assign(d,disk('discardDraft',d.file))
+   try{Object.assign(d,disk('discardDraft',d.file));delete d.external}catch(e){notify(e.message);return}
    delete d.awaiting
    delete d.keepOriginal
   }else{
@@ -552,6 +603,8 @@ function disk(op,...args){
 }
 window.addEventListener('error',e=>{if(e.error)notify(e.message)})
 window.receiveDocs?.(openDocs)
+window.receiveFileChanges?.(scanWorkspace)
+window.addEventListener('focus',()=>{watchWorkspace();scanWorkspace()})
 function openDocs(files){
  for(const doc of files){
   const existing=docs.findIndex(d=>d.file===doc.file)
@@ -561,7 +614,8 @@ function openDocs(files){
    // in-memory snapshot. Never replace an unsaved recovery with disk data.
    const target=docs[existing]
    if(!target.awaiting&&!target.unsaved){
-    Object.assign(target,disk('reload',target.file))
+    if(externalEnabled)scanFile(existing,true)
+    else Object.assign(target,disk('reload',target.file))
     delete target.keepOriginal
    }
    delete docs[existing].removed
@@ -599,7 +653,7 @@ function saveAs(){
  delete d.unsaved
  delete d.savedDraft
  if(previous){
-  Object.assign(d, disk('reload',previous))
+  try{Object.assign(d, disk('reload',previous));delete d.external}catch{d.removed=true}
   delete d.keepOriginal
   dirty=false
   openDocs([next])
