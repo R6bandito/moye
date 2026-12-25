@@ -1,0 +1,47 @@
+require('./test-env.cjs')
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path')
+const root=fs.mkdtempSync(path.resolve('build/test-fixtures/.manual-draft-test-'))
+const first=path.join(root,'a.md'),second=path.join(root,'b.md')
+let selected=first
+const mock={app:{getPath:()=>root,whenReady:()=>({then(){}}),on(){}},dialog:{showOpenDialogSync:()=>[selected]}}
+function boot(){
+ const load=require('vm').runInThisContext('(require)=>{'+fs.readFileSync('main.cjs','utf8')+'\nreturn actions}')
+ return load(id=>id==='electron'?mock:require(id))
+}
+try{
+ const utf8=f=>fs.readFileSync(f,'utf8')
+ const original='# 原文件\r\n\r\n测试甲\r\n'
+ fs.writeFileSync(first,original)
+ fs.writeFileSync(second,'原文件乙')
+ const old=fs.statSync(first).mtimeMs
+ let m=boot()
+ m.open()
+ m.draft(first,'我的恢复文本')
+ assert.equal(fs.statSync(first).mtimeMs,old)
+ assert.equal(utf8(first),original)
+ assert.equal(m.history(first).length,0)
+ m=boot()
+ const [d]=m.pending()
+ assert.equal(d.file,first)
+ assert.equal(d.content,'我的恢复文本')
+ assert.equal(d.awaiting,true)
+ assert.equal(utf8(first),original)
+ m.save(first,d.content)
+ assert.equal(utf8(first),d.content)
+ assert.equal(m.pending().length,0)
+ assert.equal(m.history(first).length,1)
+ m.draft(first,'放弃修改')
+ assert.equal(m.discardDraft(first).content,d.content)
+ assert.equal(boot().pending().length,0)
+ selected=second;m.open()
+ m.draftBatch([{file:first,after:'文稿一'},{file:second,after:'文稿二'}])
+ assert.equal(utf8(first),d.content)
+ assert.equal(utf8(second),'原文件乙')
+ assert.equal(boot().pending().length,2)
+ fs.writeFileSync(first,'外部编辑')
+ const recovered=boot().pending()
+ assert(recovered.some(r=>!r.file&&r.content==='文稿一'))
+ assert.equal(utf8(first),'外部编辑')
+ assert.equal(utf8(second),'原文件乙')
+ console.log('Manual save, reload, discard, batch recovery, external conflict passed')
+}finally{fs.rmSync(root,{recursive:true})}

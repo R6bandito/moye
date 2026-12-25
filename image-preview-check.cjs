@@ -1,0 +1,73 @@
+require('./test-env.cjs')
+const fs=require('fs')
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const url=require('url').pathToFileURL
+const path=require('path')
+;(async()=>{
+ const b=await chromium.launch({channel:'msedge'})
+ try{
+ for(const file of ['build/offline.html','build/desktop/resources/app/index.html']){
+ const p=await b.newPage({viewport:{width:1360,height:860}})
+ p.setDefaultTimeout(3300)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('dialog',d=>{console.log('notice',d.message().slice(0,64));d.dismiss()})
+ if(file.includes('resources'))await p.addInitScript(({css,img})=>{
+ window.disk=(op,...args)=>({value:op==='mathStyle'?css:op==='asset'?img:op==='pending'?[]:null})
+ },{css:fs.readFileSync('build/desktop/resources/app/math.css','utf8'),img:'data:image/png;base64,'+fs.readFileSync('build/desktop/resources/app/chart.png').toString('base64')})
+ await p.goto(url(path.resolve(file)).href)
+ const picture=p.locator('#page figure img').first()
+ await picture.evaluate(pic=>pic.decode())
+ await p.click('#raw');const body=await p.inputValue('#source');await p.click('#raw');await picture.evaluate(pic=>pic.decode())
+ const img=p.locator('#photoView img')
+ for(const read of [false,true]){
+  if(read)await p.click('#read')
+  await picture.click()
+  await p.waitForSelector('#photoView[open]')
+  await p.waitForTimeout(160)
+  const width=async()=>Math.round((await img.boundingBox()).width)
+  const fit=await width()
+  await p.click('#photoView button[title="原始尺寸"]')
+  assert.equal(await width(),await picture.evaluate(i=>i.naturalWidth))
+  await p.mouse.move(690,360)
+  await p.mouse.wheel(0,-290)
+  await p.waitForTimeout(120)
+  assert(await width()>fit)
+  const start=await img.boundingBox()
+  await p.mouse.down()
+  await p.mouse.move(490,300,{steps:6})
+  await p.mouse.up()
+  assert((await img.boundingBox()).x<start.x-80)
+  await p.keyboard.press('Escape')
+  assert(await p.isHidden('#photoView'))
+  await p.click('#raw');const now=await p.inputValue('#source');assert(now===body);await p.click('#raw');await picture.evaluate(pic=>pic.decode())
+ }
+ await p.click('#read')
+ await picture.click({button:'right'})
+ await p.getByText('放大查看',{exact:true}).click()
+ await p.click('#photoView [aria-label="关闭预览"]')
+ await p.click('#more')
+ const [download]=await Promise.all([p.waitForEvent('download'),p.locator('#popup button').filter({hasText:'HTML'}).click()])
+ const tmp=fs.mkdtempSync(path.resolve('build/test-fixtures/.preview-'))
+ try{
+ const html=path.join(tmp,'manual.html')
+ await download.saveAs(html)
+ const offline=await b.newPage({offline:true})
+ offline.setDefaultTimeout(2700)
+ await offline.goto(url(html).href)
+ const target=offline.locator('figure img').first()
+ const old=(await target.boundingBox()).width
+ await target.click()
+ await offline.waitForTimeout(150)
+ assert((await target.boundingBox()).width>old)
+ await target.click({position:{x:300,y:100}})
+ assert.equal((await target.boundingBox()).width,old)
+ await offline.close()
+ }finally{fs.rmSync(tmp,{recursive:true})}
+ assert.deepEqual(errors,[])
+ console.log(file,'preview edit + read, 1:1, wheel, pan, Esc, context, export OK')
+ await p.close()
+ }
+ }finally{await b.close()}
+})()
