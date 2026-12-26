@@ -39,10 +39,11 @@ export const TechnicalCode=CodeBlockLowlight.extend({
    copy.onclick=async()=>{
     try{
      await navigator.clipboard.writeText(node.textContent)
+     copy.classList.add('copied')
      copy.textContent='已复制'
-    }catch{copy.textContent='复制失败'}
+    }catch{copy.classList.remove('copied');copy.textContent='复制失败'}
     clearTimeout(timer)
-    timer=setTimeout(()=>copy.textContent='复制代码',1500)
+    timer=setTimeout(()=>{copy.classList.remove('copied');copy.textContent='复制代码'},1500)
    }
    const edit=document.createElement('button')
    edit.className='diagram-edit'
@@ -57,6 +58,15 @@ export const TechnicalCode=CodeBlockLowlight.extend({
    }
    const pre=document.createElement('pre')
    const contentDOM=document.createElement('code')
+   function updateNumbers(){
+    if(!dom.classList.contains('number-code')){
+     pre.removeAttribute('data-lines')
+     return
+    }
+    const count=node.textContent.split('\n').length
+    pre.dataset.lines=Array.from({length:count},(_,index)=>index+1).join('\n')
+   }
+   dom.addEventListener('toggle-lines',updateNumbers)
    pre.append(contentDOM)
    dom.append(bar,pre,drawing)
    sync(node)
@@ -65,10 +75,11 @@ export const TechnicalCode=CodeBlockLowlight.extend({
      if(next.type!==node.type)return false
      if(node.attrs.language!==next.attrs.language||(!drawing.hidden&&node.textContent!==next.textContent))sync(next)
      node=next
+     if(dom.classList.contains('number-code'))updateNumbers()
      return true
     },
     stopEvent:event=>bar.contains(event.target)||drawing.contains(event.target),
-    ignoreMutation:m=>m.type!=='selection'&&(bar.contains(m.target)||drawing.contains(m.target)),
+    ignoreMutation:m=>m.type!=='selection'&&(bar.contains(m.target)||drawing.contains(m.target)||(m.target===pre||m.target===dom)&&m.type==='attributes'),
     destroy(){clearTimeout(timer);render(null)}
    }
   }

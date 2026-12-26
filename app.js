@@ -1,7 +1,7 @@
 import {diagramEditor} from './diagrams.js'
 import {metadata} from './metadata.js'
 import {setupSidebar} from './sidebar.js'
-import { winter } from './winter.js'
+import { seasons } from './seasons.js'
 import { Editor } from '@tiptap/core'
 import { TechnicalCode as CodeBlockLowlight } from './technical.js'
 import cpp from 'highlight.js/lib/languages/cpp'
@@ -25,9 +25,9 @@ import StarterKit from '@tiptap/starter-kit'
 import {TaskItem,TaskList} from '@tiptap/extension-list'
 import {extensions,formula,labels} from './writing.js'
 import {TechnicalMarkdown as Markdown,Numbers,TargetTag,TechRef,referencePicker} from './numbering.js'
-import { Snowflake,Moon,Sun } from 'lucide'
+import { Leaf,CalendarDays,Snowflake,Moon,Sun } from 'lucide'
 import { createIcons, Feather, PanelLeft, SquarePen, Search, FolderOpen, Plus, Settings, BookOpen, Maximize, Minimize, Ellipsis, FileText, X, ChevronDown, ChevronRight, Folder, CheckCheck, Images, Bold, Italic, Strikethrough, Heading2, Quote, List, Undo2, Redo2, Download, Pencil, Trash2, ImagePlus, Minus, Type, Check, Link, Code, Underline } from 'lucide'
-const icons={Snowflake,Moon,Sun,Feather,PanelLeft,SquarePen,Search,FolderOpen,Plus,Settings,BookOpen,Maximize,Minimize,Ellipsis,FileText,X,ChevronDown,ChevronRight,Folder,CheckCheck,Images,Bold,Italic,Strikethrough,Heading2,Quote,List,Undo2,Redo2,Download,Pencil,Trash2,ImagePlus,Minus,Type,Check,Link,Code,Underline}
+const icons={Leaf,CalendarDays,Snowflake,Moon,Sun,Feather,PanelLeft,SquarePen,Search,FolderOpen,Plus,Settings,BookOpen,Maximize,Minimize,Ellipsis,FileText,X,ChevronDown,ChevronRight,Folder,CheckCheck,Images,Bold,Italic,Strikethrough,Heading2,Quote,List,Undo2,Redo2,Download,Pencil,Trash2,ImagePlus,Minus,Type,Check,Link,Code,Underline}
 const paint=()=>createIcons({icons})
 const $=id=>document.getElementById(id)
 const icon=name=>'<i data-lucide="'+name+'"></i>'
@@ -93,7 +93,11 @@ function stash(){
 import { preserve } from './preserve.js'
 import {splitHeader} from './metadata.js'
 import {installFocusRecovery,notify} from './focus-restore.js'
+import {editingMenu,formatItems,editLink,copyText} from './editing-menu.js'
+import {navigationMotion,setupMathTools,setupMediaTone} from './appearance.js'
 import { ArticleVideo } from './video.js'
+setupMediaTone($('page'))
+const hideMathTools=setupMathTools($('page'),()=>editor)
 const front=metadata(change)
 let baseline,opening
 const externalEnabled=typeof window.receiveFileChanges==='function'
@@ -223,6 +227,8 @@ function codeIndent(view,event,count){
  return true
 }
 function switchDoc(id,refresh=null){
+ hideMathTools()
+ popup.hidden=true
  if(editor){
   clearTimeout(timer)
   if(!refresh&&!save())return
@@ -247,7 +253,22 @@ function switchDoc(id,refresh=null){
  editor=new Editor({
   element:$('page'),extensions:[StarterKit.configure({blockquote:false,codeBlock:false,link:{openOnClick:false}}),TaskList,TaskItem.configure({nested:true}),CodeBlockLowlight.configure({lowlight}),...extensions((...args)=>formula(...args,editor)),Numbers,TargetTag,TechRef,ArticleVideo,Markdown],
   content:d.source?'<p></p>':body,contentType:d.source?'html':d.kind||'html',editable:!$('read').classList.contains('on'),
-  editorProps:{attributes:{spellcheck:"false"},handleKeyDown(view,event){return codeIndent(view,event,prefs.indent)},handleDrop(view,event){
+  editorProps:{attributes:{spellcheck:"false"},handleKeyDown(view,event){
+   if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.isComposing&&view.editable){
+    if(event.altKey&&/^Digit[0-6]$/.test(event.code)){
+     if(editor.isActive('codeBlock')||editor.isActive('table'))return true
+     const level=Number(event.code.at(-1))
+     if(level)editor.commands.setHeading({level})
+     else editor.commands.setParagraph()
+     return true
+    }
+    if(!event.altKey&&event.key.toLowerCase()==='k'&&!editor.isActive('codeBlock')){
+     editLink(editor,ask)
+     return true
+    }
+   }
+   return codeIndent(view,event,prefs.indent)
+  },handleDrop(view,event){
    const file=event.dataTransfer.files[0]
    if(!file?.type.startsWith("image/"))return false
    const pos=view.posAtCoords({left:event.clientX,top:event.clientY})
@@ -270,7 +291,7 @@ function switchDoc(id,refresh=null){
  draw()
  stats()
  save()
- snowfield.open(d.source?null:d)
+ weather.open(d.source?null:d)
  scroll.scrollTop=docs[id].top||0
  outline.rebuild()
  if(innerWidth<=800)document.body.classList.add('closed')
@@ -291,12 +312,25 @@ function removeFromWorkspace(ids){
  }else draw()
  stash()
 }
-function workspaceAction(button,ids){
- button.title=button.textContent+'　·　右键移出工作区，保留原文件'
- button.oncontextmenu=e=>{
-  e.preventDefault()
-  menu(e,[['minus','移出工作区（保留原文件）',()=>removeFromWorkspace(ids)]])
+function workspaceAction(button,ids,key,depth){
+ const row=document.createElement('div')
+ row.className='tree-row'
+ row.dataset.key=key
+ if(depth){
+  row.classList.add('nested')
+  row.style.setProperty('--guide',((depth-1)*17+20)+'px')
  }
+ const more=document.createElement('button')
+ more.className='tree-more'
+ more.title='更多操作'
+ more.setAttribute('aria-label',button.textContent+' · 更多操作')
+ more.innerHTML=icon('ellipsis')
+ button.title=button.textContent
+ const actions=anchor=>menu(anchor,[['minus','移出工作区（保留原文件）',()=>removeFromWorkspace(ids)]])
+ button.oncontextmenu=e=>{e.preventDefault();actions(e)}
+ more.onclick=()=>actions(more)
+ row.append(button,more)
+ $('tree').append(row)
 }
 function restoreMenu(){
  const items=docs.flatMap((doc,id)=>doc.removed?[
@@ -319,7 +353,7 @@ function restoreMenu(){
 $('restore').onclick=restoreMenu
 function emptyPage(){
  front.hide()
- snowfield.open(null)
+ weather.open(null)
  clearTimeout(timer)
  editor?.destroy()
  editor=null
@@ -350,6 +384,7 @@ function draw(){
  document.title=selected?selected.name+' · 墨页':'墨页 · 技术写作'
  $('save').title=selected?.file||'未绑定原文件；保存时选择文件路径'
  const tree=$('tree')
+ const animate=navigationMotion(tree,$('tabs'))
  tree.replaceChildren()
  $('restore').hidden=!docs.some(d=>d.removed)
  const seen=new Set()
@@ -365,10 +400,10 @@ function draw(){
     const b=document.createElement('button')
     b.style.paddingLeft=depth*17+5+'px'
     b.innerHTML=icon(folded.has(folder)?'chevron-right':'chevron-down')+icon('folder')+'<span>'+escape(part)+'</span>'
+    b.setAttribute('aria-expanded',String(!folded.has(folder)))
     b.onclick=()=>{if(!folded.delete(folder))folded.add(folder);draw()}
     const prefix=full
-    workspaceAction(b,docs.flatMap((doc,index)=>!doc.removed&&(doc.root||'')===root&&(doc.path===prefix||doc.path.startsWith(prefix+'/'))?[index]:[]))
-    tree.append(b)
+    workspaceAction(b,docs.flatMap((doc,index)=>!doc.removed&&(doc.root||'')===root&&(doc.path===prefix||doc.path.startsWith(prefix+'/'))?[index]:[]),'folder:'+folder,depth)
    }
    if(folded.has(folder))return
    depth++
@@ -376,14 +411,14 @@ function draw(){
   const b=document.createElement('button')
   b.style.paddingLeft=depth*17+11+'px'
   b.innerHTML=icon('file-text')+'<span>'+escape(name)+'</span>'
-  if(id===current)b.className='active'
+  if(id===current){b.className='active';b.setAttribute('aria-current','page')}
   b.onclick=()=>switchDoc(id)
-  workspaceAction(b,[id])
-  tree.append(b)
+  workspaceAction(b,[id],'file:'+id,depth)
  })
  $('tabs').replaceChildren()
  for(const id of tabs){
   const tab=document.createElement('div')
+  tab.dataset.id=id
   tab.className='tab'+(id===current?' selected':'')
   tab.innerHTML=icon('file-text')+'<span>'+escape(docs[id].name)+'</span>'+'<button title="关闭">'+icon('x')+'</button>'
   tab.onclick=()=>{if(id!==current)switchDoc(id)}
@@ -395,7 +430,8 @@ function draw(){
  }
  paint()
  markTabs()
- $('tabs').querySelector('.selected')?.scrollIntoView({block:'nearest'})
+ $('tabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'})
+ animate()
 }
 function closeTab(id){
  if(!tabs.includes(id))return
@@ -452,6 +488,8 @@ function addDoc(name='未命名文档',content='<p></p>',kind){
  editor.commands.focus('start')
 }
 function menu(anchor,items){
+ popup.classList.remove('editing-menu')
+ popup.onscroll=popup.onkeydown=null
  popup.replaceChildren()
  popup.hidden=false
  for(const [symbol,title,action] of items){
@@ -465,13 +503,20 @@ function menu(anchor,items){
  popup.style.left=Math.max(4,Math.min(box?.left??anchor.clientX,innerWidth-popup.offsetWidth-10))+'px'
  popup.style.top=Math.max(4,Math.min(box?.bottom??anchor.clientY,innerHeight-popup.offsetHeight-10))+'px'
 }
-async function insert(file){
+async function insert(file,replacing=null){
  if(!file||!editor?.isEditable)return
  const doc=docs[current]
+ function applyImage(src){
+  if(doc!==docs[current]||!editor?.isEditable)return
+  if(!replacing)return editor.chain().focus().setImage({src,alt:''}).run()
+  const node=replacing.pos<=editor.state.doc.content.size&&editor.state.doc.nodeAt(replacing.pos)
+  if(node?.type.name!=='image'||node.attrs.src!==replacing.src)return notify('原图已变化，请重新选择图片')
+  editor.chain().focus().setNodeSelection(replacing.pos).updateAttributes('image',{src}).run()
+ }
  if(!desktop){
   if(!/^image\/(png|jpe?g|gif|webp|bmp)$/.test(file.type))return notify('请选择常用位图格式')
   const reader=new FileReader()
-  reader.onload=()=>{if(doc===docs[current])editor.chain().focus().setImage({src:reader.result,alt:''}).run()}
+  reader.onload=()=>applyImage(reader.result)
   reader.readAsDataURL(file)
   return
  }
@@ -480,23 +525,14 @@ async function insert(file){
  const bytes=new Uint8Array(await file.arrayBuffer())
  if(doc!==docs[current])return
  const src=disk('image',doc.file,bytes,file.type.split('/')[1])
- editor.chain().focus().setImage({src,alt:''}).run()
+ applyImage(src)
 }
 
 function styles(){$('settings').click()}
-const snowfield=winter($('snow'),$('snowbank'),scroll)
-function snowfall(enabled,density){
-
- const button=$('snowToggle')
- button.setAttribute('aria-pressed',String(enabled))
- button.title=enabled?'关闭飘雪':'开启飘雪'
- button.setAttribute('aria-label',button.title)
- snowfield.enable(enabled,density)
-
-}
+const weather=seasons(scroll,$('page'),$('snowToggle'),paint)
 
 function theme(dark){
- snowfield.repaint()
+ weather.repaint()
  document.documentElement.classList.toggle('night',dark)
  const button=$('themeToggle')
  button.title=dark?'切换到日间模式':'切换到夜间模式'
@@ -505,7 +541,7 @@ function theme(dark){
  button.innerHTML=icon(dark?'sun':'moon')
  paint()
 }
-setupPreferences(prefs,{desktop,paintTheme:theme,snow:snowfall,updateTimers(){
+setupPreferences(prefs,{desktop,paintTheme:theme,weather,menu,updateTimers(){
  if(dirty){
   clearTimeout(deadline)
   deadline=null
@@ -543,52 +579,86 @@ const previewImage=imageViewer($('page'))
 $('page').addEventListener('preview-chart',e=>previewImage(e.target))
 $('page').oncontextmenu=e=>{
  if(e.target.closest('.code-tools,.article-player'))return
- if(e.shiftKey||!editor?.isEditable)return
+ if(e.shiftKey){
+  if(desktop){e.preventDefault();disk('native')}
+  return
+ }
+ if(!editor?.isEditable)return
  e.preventDefault()
  const run=()=>editor.chain().focus()
+ const show=items=>editingMenu(popup,e,items,restoreEditorFocus)
  if(e.target.closest('figure')){
   const pos=editor.view.posAtDOM(e.target.closest('figure'),0)
   editor.commands.setNodeSelection(pos)
   const attrs=editor.state.selection.node.attrs
   const img=e.target.closest('figure').querySelector('img')
-  menu(e,[['zoom-in','放大查看',()=>previewImage(img)],['type','修改图注',()=>ask('图注',attrs.alt||'',alt=>run().updateAttributes('image',{alt:alt.replace(/[\[\]\n]/g,'')}).run())],
+  show([['zoom-in','放大查看',()=>previewImage(img)],
+   ['image-plus','替换图片',()=>{
+    const input=$('photo').cloneNode()
+    const owner=editor
+    input.onchange=()=>{
+     if(owner===editor)insert(input.files[0],{pos,src:attrs.src}).catch(error=>notify(error.message))
+    }
+    input.click()
+   }],
+   ['type','修改图注',()=>ask('图注',attrs.alt||'',alt=>run().updateAttributes('image',{alt:alt.replace(/[\[\]\n]/g,'')}).run())],
    ['type','图片宽度',()=>ask('宽度（像素，留空恢复原尺寸）',attrs.width||'',v=>{
     if(!v||Number(v)>0)run().updateAttributes('image',{width:Number(v)||null}).run()
    })],['trash-2','删除图片',()=>run().deleteSelection().run()]])
 
   return
  }
- if(editor.state.selection.empty){
-  const point=editor.view.posAtCoords({left:e.clientX,top:e.clientY})
-  if(point)editor.commands.setTextSelection(point.pos)
+ const math=e.target.closest('[data-latex]')
+ if(math){
+  const pos=editor.view.posAtDOM(math,0)
+  const node=editor.state.doc.nodeAt(pos)
+  if(node?.attrs.latex!==undefined){
+   show([['square-function','编辑公式',()=>formula(node.type.name==='blockMath',node,pos,editor)],
+    ['copy','复制 LaTeX',()=>copyText(node.attrs.latex)]])
+   return
+  }
  }
- const format=[['bold','加粗',()=>run().toggleBold().run()],['italic','斜体',()=>run().toggleItalic().run()],['underline','下划线',()=>run().toggleUnderline().run()],['strikethrough','删除线',()=>run().toggleStrike().run()],['code','行内代码',()=>run().toggleCode().run()]]
- if(editor.isActive('blockquote')){
-  menu(e,[...Object.entries(labels).map(([type,title])=>['quote','切换为'+title+'块',()=>notice(type)]),
-   ['quote','普通引用',()=>notice(null)],['minus','取消引用',()=>run().unsetBlockquote().run()],...format])
+ const point=editor.view.posAtCoords({left:e.clientX,top:e.clientY})
+ const {from,to,empty}=editor.state.selection
+ if(point&&(empty||point.pos<from||point.pos>to))editor.commands.setTextSelection(point.pos)
+ const panel=e.target.closest('.code-panel')
+ if(panel){
+  const lang=panel.querySelector('select')
+  const options=Array.from(lang.options,option=>[null,option.textContent,()=>{
+   lang.value=option.value
+   lang.dispatchEvent(new Event('change'))
+  },{checked:option.selected}])
+  const code=panel.querySelector('pre code')
+  const rows=[['braces','切换语言',options],['copy','复制代码',()=>copyText(code.textContent)]]
+  if(panel.classList.contains('is-diagram'))rows.push(['pencil','编辑图表',()=>panel.querySelector('.diagram-edit').click()])
+  else{
+   const toggle=mode=>{
+    panel.classList.remove(mode==='wrap-code'?'number-code':'wrap-code')
+    panel.classList.toggle(mode)
+    panel.dispatchEvent(new Event('toggle-lines'))
+   }
+   rows.push(['list-ordered','显示行号',()=>toggle('number-code'),{checked:panel.classList.contains('number-code')}],
+    ['wrap-text','自动换行',()=>toggle('wrap-code'),{checked:panel.classList.contains('wrap-code')}],
+    ['type','转换为正文',()=>run().setParagraph().run()])
+  }
+  show([...rows,null,['search','查找与替换',()=>findDoc(false,true),{key:'Ctrl H'}]])
   return
  }
-  const cells=editor.isActive('table')?[
-  ...[['left','左对齐'],['center','居中'],['right','右对齐']].map(([value,label])=>['list','整列'+label,()=>alignColumn(value)]),
-  ['plus','下方加行',()=>run().addRowAfter().run()],['plus','右侧加列',()=>run().addColumnAfter().run()],
-  ['minus','删除行',()=>run().deleteRow().run()],['minus','删除列',()=>run().deleteColumn().run()],
-  ['trash-2','删除表格',()=>run().deleteTable().run()]
- ]:[]
- menu(e,[['plus','插入公式、提示块、表格…',()=>tools(e)],...cells,...(editor.state.selection.empty?[imageItem]:format),
-
- ['code','代码块',()=>run().toggleCodeBlock().run()],['heading-2','二级标题',()=>run().toggleHeading({level:2}).run()],['quote','引用',()=>run().toggleBlockquote().run()],['list','无序列表',()=>run().toggleBulletList().run()],['minus','分隔线',()=>run().setHorizontalRule().run()],['undo-2','撤销',()=>run().undo().run()],['redo-2','重做',()=>run().redo().run()]])
+ show(formatItems(editor,{ask,notice,alignColumn,insertItems:insertionItems(),find:()=>findDoc(false,true)}))
 }
 document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target))popup.hidden=true})
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return
  if((e.ctrlKey||e.metaKey)&&['f','h'].includes(e.key.toLowerCase())){
   e.preventDefault()
+  popup.hidden=true
   findDoc(e.shiftKey,e.key.toLowerCase()==='h')
   return
  }
  if(e.key==='Escape'){
   const wasOpen=!popup.hidden
-  popup.hidden=true;document.body.classList.remove('quiet')
+  popup.hidden=true
+  if(!wasOpen)document.body.classList.remove('quiet')
   if(wasOpen)restoreEditorFocus()
  }
  if(e.ctrlKey){
@@ -691,7 +761,7 @@ function toggleSource(){
  const d=docs[current]
  source.value=d.kind==='markdown'?d.content:editor.getMarkdown()
  d.source=true
- snowfield.open(null)
+ weather.open(null)
  front.hide()
  source.hidden=false
  source.readOnly=!editor.isEditable
@@ -739,19 +809,24 @@ function notice(type){
  else chain.setBlockquote().updateAttributes('blockquote',{notice:type}).run()
 }
 function tools(anchor){
+ menu(anchor,insertionItems(true))
+}
+function insertionItems(full=false){
  const run=()=>editor.chain().focus()
- menu(anchor,[
+ return [
+  ['link','插入链接',()=>editLink(editor,ask),{key:'Ctrl K'}],
   ['file-text','YAML 文档属性',()=>front.modify()],
   ['quote','引用图、表或公式',()=>referencePicker(editor)],
   ['code','Mermaid 图表',()=>diagramEditor(editor)],
   ['type','行内公式',()=>formula(false,null,null,editor)],
   ['type','独立公式',()=>formula(true,null,null,editor)],
-  ...Object.entries(labels).map(([type,title])=>['quote',title+'块',()=>notice(type)]),
+  ...(full?Object.entries(labels).map(([type,title])=>['quote',title+'块',()=>notice(type)]):[]),
   imageItem,
-  ['check','任务清单',()=>run().toggleTaskList().run()],
+  ...(full?[['check','任务清单',()=>run().toggleTaskList().run()]]:[]),
   ['list','插入表格',()=>run().insertTable({rows:3,cols:3,withHeaderRow:true}).run()],
-  ['code','代码块',()=>run().toggleCodeBlock().run()]
- ])
+  ['code','代码块',()=>run().toggleCodeBlock().run()],
+  ['minus','分隔线',()=>run().setHorizontalRule().run()]
+ ]
 }
 function historyMenu(){
  const doc=docs[current]
@@ -847,8 +922,16 @@ function preflight(preview){
 }
 const checkItem=['check','导出前检查',()=>preflight(true)]
 const htmlItem=['download','导出单文件 HTML',()=>preflight(false)]
+function compactTools(){
+ const items=[]
+ if(!$('raw').getClientRects().length)items.push(['code',source.hidden?'Markdown 源码':'返回排版编辑',toggleSource])
+ if(!$('focusMode').getClientRects().length)items.push(['maximize','专注写作',()=>$('focusMode').click()])
+ if(!$('style').getClientRects().length)items.push(['type','排版',()=>$('style').click()])
+ return items
+}
 $('search').onclick=()=>findDoc()
 $('more').onclick=()=>menu($('more'),[
+ ...compactTools(),
  ['folder-open','打开 Markdown',()=>$('openFile').click()],
  ['folder','打开文件夹',()=>$('folder').click()],
  ['check','保存　Ctrl S',()=>docs[current]?.file?save(true):saveAs()],
@@ -874,6 +957,7 @@ if(!desktop){
   event.target.value=''
  }
  $('more').onclick=()=>menu($('more'),[
+ ...compactTools(),
   ['folder-open','打开 Markdown',()=>$('openFile').click()],
   ['download','下载 Markdown',saveAs],checkItem,htmlItem,['settings','偏好设置',styles]
  ])

@@ -8,6 +8,8 @@ const {chromium}=require('playwright'), assert=require('node:assert')
  p.setDefaultTimeout(2800)
  p.on('pageerror',e=>console.log(e.message))
  await p.goto(require('url').pathToFileURL(require('path').resolve(file)).href)
+ await p.click('#snowToggle',{button:'right'})
+ await p.getByText('静夜初雪',{exact:true}).click()
  await p.evaluate(async()=>{
   await document.fonts.ready
   const s=document.querySelector('#scroll')

@@ -5,6 +5,7 @@ const fonts={
 }
 const codeFonts={cascadia:'"Cascadia Mono",Consolas,monospace',consolas:'Consolas,monospace',jet:'"JetBrains Mono",Consolas,monospace'}
 const layout={font:'serif',size:18,leading:1.84,spacing:1.12,width:748}
+const scenes=[['summer','盛夏晚风'],['winter','静夜初雪'],['auto','跟随月份']]
 const fields=[
  ['正文与段落',[
   ['正文字体','font',[['serif','衬线 · 思源宋体'],['sans','无衬线 · 微软雅黑'],['mono','等宽']]],
@@ -17,11 +18,12 @@ const fields=[
  ]],
  ['界面',[
   ['外观','theme',[['day','日间'],['night','夜间'],['system','跟随系统']]],
-  ['飘雪特效','snow','switch'],['飘雪密度','density',[[.5,'稀疏'],[1,'适中'],[1.6,'密集']]]
+  ['夜间图片与视频柔光','softMedia','switch'],
+  ['季节特效','snow','switch'],['季节场景','season',scenes],['特效密度','density',[[.5,'稀疏'],[1,'适中'],[1.6,'密集']]]
  ]]
 ]
 const storage='moye-preferences-v1'
-const defaults={...layout,codeFont:'cascadia',codeSize:15,indent:4,numbers:true,theme:'day',snow:!matchMedia('(prefers-reduced-motion: reduce)').matches,density:1,auto:true,delay:2000,interval:120000}
+const defaults={...layout,codeFont:'cascadia',codeSize:15,indent:4,numbers:true,theme:'day',softMedia:true,season:'summer',snow:!matchMedia('(prefers-reduced-motion: reduce)').matches,density:1,auto:true,delay:2000,interval:120000}
 const saving=[
  ['自动写回原文件','auto','switch'],
  ['停止输入后保存','delay',[[600,'0.6 秒'],[2000,'2 秒'],[5000,'5 秒'],[10000,'10 秒']]],
@@ -47,7 +49,7 @@ export function loadPreferences(existing){
  localStorage.setItem(storage,JSON.stringify(prefs))
  return prefs
 }
-export function setupPreferences(prefs,{paintTheme,snow,updateTimers,desktop}){
+export function setupPreferences(prefs,{paintTheme,weather,menu,updateTimers,desktop}){
  const system=matchMedia('(prefers-color-scheme: dark)')
  const page=el('page')
  const dialog=document.createElement('dialog')
@@ -62,6 +64,7 @@ export function setupPreferences(prefs,{paintTheme,snow,updateTimers,desktop}){
    'code-font':codeFonts[prefs.codeFont],'code-size':prefs.codeSize+'px',indent:prefs.indent
   }))page.style.setProperty('--'+name,value)
   page.classList.toggle('hide-numbers',!prefs.numbers)
+  page.classList.toggle('soft-media',prefs.softMedia)
  }
  function appearance(){
   paintTheme(prefs.theme==='system'?system.matches:prefs.theme==='night')
@@ -71,7 +74,7 @@ export function setupPreferences(prefs,{paintTheme,snow,updateTimers,desktop}){
   Object.assign(prefs,changes)
   applyLayout()
   if('theme' in changes)appearance()
-  if('snow' in changes||'density' in changes)snow(prefs.snow,prefs.density)
+  if('snow' in changes||'density' in changes||'season' in changes)weather.configure(prefs)
   if('auto' in changes||'delay' in changes||'interval' in changes)updateTimers()
  }
  function field([title,name,type,max,step,unit]){
@@ -153,16 +156,26 @@ export function setupPreferences(prefs,{paintTheme,snow,updateTimers,desktop}){
  }
  el('style').onclick=()=>{
   const popup=el('popup')
+  popup.classList.remove('editing-menu')
+  popup.onscroll=popup.onkeydown=null
   popup.replaceChildren(...fields[0][1].map(field))
   popup.hidden=false
-  const anchor=el('style').getBoundingClientRect()
+  const anchor=(el('style').getClientRects().length?el('style'):el('more')).getBoundingClientRect()
   popup.style.left=Math.max(6,Math.min(anchor.left,innerWidth-popup.offsetWidth-16))+'px'
   popup.style.top=anchor.bottom+'px'
  }
  el('themeToggle').onclick=()=>update({theme:document.documentElement.classList.contains('night')?'day':'night'})
- el('snowToggle').onclick=()=>update({snow:!prefs.snow})
+ const toggle=el('snowToggle')
+ toggle.onclick=()=>update({snow:!prefs.snow})
+ toggle.oncontextmenu=event=>{
+  event.preventDefault()
+  const icons={summer:'leaf',winter:'snowflake',auto:'calendar-days'}
+  menu(toggle,scenes.map(([season,title])=>[
+   prefs.season===season?'check':icons[season],title,()=>update({season,snow:true})
+  ]))
+ }
  system.addEventListener('change',()=>{if(prefs.theme==='system')appearance()})
  applyLayout()
  appearance()
- snow(prefs.snow,prefs.density)
+ weather.configure(prefs)
 }

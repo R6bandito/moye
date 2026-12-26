@@ -71,6 +71,19 @@ function player(raw){
    play()
   }
  }
+ const toggle=document.createElement('button')
+ toggle.type='button'
+ toggle.className='play-toggle'
+ function updateToggle(){
+  toggle.classList.toggle('playing',!video.paused)
+  toggle.title=video.paused?'播放':'暂停'
+  toggle.setAttribute('aria-label',toggle.title)
+ }
+ toggle.onclick=()=>video.paused?play():video.pause()
+ video.addEventListener('play',updateToggle)
+ video.addEventListener('pause',updateToggle)
+ updateToggle()
+ tools.append(toggle)
  const rates=html.querySelectorAll('[data-video-rate] option')
  if(rates.length){
   const speed=document.createElement('select')

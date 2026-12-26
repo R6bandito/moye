@@ -53,3 +53,8 @@
 *.p12
 *.jks
 *.keystore
+
+# Public documentation assets
+!/docs/screenshots/day.png
+!/docs/screenshots/night.png
+!/THIRD_PARTY_NOTICES.txt

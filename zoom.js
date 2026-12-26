@@ -9,8 +9,9 @@ export function imageViewer(page){
  const photo=stage.querySelector('img')
  const [minus,plus,actual,fit,close]=dialog.querySelectorAll('button')
  const percent=dialog.querySelector('output')
- let scale,x,y,drag,fitted
+ let scale,x,y,drag,fitted,opening
  function render(){
+  opening?.cancel()
   const dx=Math.max(0,(photo.naturalWidth*scale-stage.clientWidth)/2)
   const dy=Math.max(0,(photo.naturalHeight*scale-stage.clientHeight)/2)
   x=Math.min(dx,Math.max(-dx,x))
@@ -48,8 +49,19 @@ export function imageViewer(page){
   photo.src=img.currentSrc||img.src
   dialog.querySelector('.photo-label').textContent=img.alt
   dialog.showModal()
-  if(photo.naturalWidth)center(true)
-  else photo.onload=()=>{if(dialog.open)center(true)}
+  const from=img.getBoundingClientRect()
+  function show(){
+   if(!dialog.open)return
+   center(true)
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches||!from.width)return
+   const to=photo.getBoundingClientRect()
+   const dx=from.left-to.left+(from.width-to.width)/2
+   const dy=from.top-to.top+(from.height-to.height)/2
+   const start='translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale('+from.width/photo.naturalWidth+')'
+   opening=photo.animate([{transform:start,borderRadius:'12px'},{transform:photo.style.transform,borderRadius:'0px'}],{duration:190,easing:'cubic-bezier(.2,.72,.25,1)'})
+  }
+  if(photo.naturalWidth)show()
+  else photo.onload=show
   close.focus({preventScroll:true})
  }
  function isPreview(e){
@@ -75,6 +87,7 @@ export function imageViewer(page){
  dialog.onclose=()=>{
   if(dialog.open)return
   drag=null
+  opening?.cancel()
   photo.onload=null
   photo.removeAttribute('src')
  }

@@ -17,7 +17,7 @@ export function createOutline({scroll,source,getEditor}){
    else hi=mid
   }
   const host=source.hidden?scroll:source
-  if(requested&&Math.abs(requested.top-host.scrollTop)>1)requested=null
+  if(requested&&!requested.scrolling&&Math.abs(requested.top-host.scrollTop)>1)requested=null
   const next=requested?.button||entries[Math.max(0,lo-1)].button
   if(active===next)return
   active?.removeAttribute('aria-current')
@@ -41,8 +41,24 @@ export function createOutline({scroll,source,getEditor}){
    source.focus({preventScroll:true})
    source.setSelectionRange(entry.offset,entry.offset)
   }
-  host.scrollTop+=entry.element.getBoundingClientRect().top-host.getBoundingClientRect().top-28
-  requested={top:host.scrollTop,button:entry.button}
+  const top=host.scrollTop+entry.element.getBoundingClientRect().top-host.getBoundingClientRect().top-28
+  const smooth=source.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const target={top:Math.max(0,Math.min(host.scrollHeight-host.clientHeight,top)),button:entry.button,scrolling:smooth}
+  requested=target
+  host.scrollTo({top:target.top,behavior:smooth?'smooth':'instant'})
+  if(smooth){
+   const finish=()=>{
+    host.removeEventListener('scrollend',finish)
+    if(requested!==target)return
+    target.scrolling=false
+    if(Math.abs(host.scrollTop-target.top)<2)entry.element.animate([
+     {backgroundColor:'rgba(197,128,78,.18)'},{backgroundColor:'transparent'}
+    ],{duration:720})
+    follow()
+   }
+   if(Math.abs(host.scrollTop-target.top)<1)finish()
+   else host.addEventListener('scrollend',finish,{once:true})
+  }
   if(innerWidth<=800)document.body.classList.add('closed')
   follow()
  }

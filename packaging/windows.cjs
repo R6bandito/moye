@@ -38,14 +38,7 @@ info.outputToResourceEntries(res.entries)
 res.outputResource(exe)
 fs.writeFileSync(path.join(work,name+'.exe'),Buffer.from(exe.generate()),{flag:'wx'})
 fs.unlinkSync(binary)
-const notices=[]
-for(const n of ['lucide','@tiptap/core','@tiptap/markdown','@tiptap/extension-table','@tiptap/extension-code-block-lowlight','@tiptap/extension-image','@tiptap/extension-mathematics','@tiptap/starter-kit','highlight.js','katex','marked','lowlight','yaml','mermaid']){
- const dir='node_modules/'+n
- if(!fs.existsSync(dir))throw Error('Missing dependency '+n)
- const license=fs.readdirSync(dir).find(f=>/^licen[cs]e(\.txt|\.md)?$/i.test(f))
- if(license)notices.push(n+'\r\n'+fs.readFileSync(path.join(dir,license),'utf8'))
-}
-fs.writeFileSync(path.join(work,'ThirdPartyNotices.txt'),notices.join('\r\n\r\n'))
+fs.writeFileSync(path.join(work,'ThirdPartyNotices.txt'),require('./notices.cjs'))
 const dirs=['',...fs.readdirSync(work,{recursive:true}).filter(n=>fs.statSync(path.join(work,n)).isDirectory())]
 const lines=[],remove=[],folders=[]
 for(const dir of dirs){
