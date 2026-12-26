@@ -25,7 +25,7 @@
 下载 [最新版本](https://github.com/R6bandito/moye/releases/latest) 的 Windows x64 安装包。默认路径为 `D:\Moye`，安装时可自选路径。当前安装包未进行代码签名，Windows 可能显示发布者提示；请先核对 Release 所附 SHA256 校验值：
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\墨页-Setup-0.3.0-x64.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Moye-Setup-0.3.0-x64.exe"
 ```
 
 - `Ctrl+O` 打开文件，`Ctrl+N` 新建，`Ctrl+S` 保存到原文件。
